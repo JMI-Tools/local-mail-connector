@@ -1,0 +1,35 @@
+const axios = require('axios');
+
+module.exports = async (req, res) => {
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+  const { to, subject, body, photo } = req.body;
+
+  const apiKey = process.env.MAILGUN_API_KEY;
+  const domain = process.env.MAILGUN_DOMAIN;
+
+  const formData = new URLSearchParams();
+  formData.append('from', `Josh Lead Bot <mailgun@${domain}>`);
+  formData.append('to', to);
+  formData.append('subject', subject);
+  formData.append('text', body);
+
+  // Add image attachment if available
+  if (photo) {
+    // Mailgun API via multipart/form-data required for image attachments!
+    // Vercel serverless does not support multipart built-in out-of-the-box—
+    // For simple, text-only: proceed; for attachments, use a service like Render.
+    // Or, store to cloud (S3, etc.) and provide a link in the email.
+  }
+
+  try {
+    const result = await axios.post(`https://api.mailgun.net/v3/${domain}/messages`, formData, {
+      auth: { username: 'api', password: apiKey },
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    });
+    res.status(200).json({ success: true, id: result.data.id });
+  } catch (err) {
+    res.status(500).json({ error: err.message, details: err?.response?.data });
+  }
+};
